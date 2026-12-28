@@ -65,7 +65,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 function poster(t, lazy) {
   const p = el('div', 'poster');
-  if (POSTERS.includes(t.id)) { const i = el('img'); i.alt = ''; if (lazy) i.loading = 'lazy'; i.draggable = false; i.src = `posters/${t.id}.jpg`; p.append(i); }
+  if (POSTERS[t.id]) { const i = el('img'); i.alt = ''; if (lazy) i.loading = 'lazy'; i.draggable = false; i.src = `posters/${POSTERS[t.id]}`; p.append(i); }
   else p.textContent = t.type;
   return p;
 }
@@ -251,7 +251,6 @@ dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBo
 
 /* ---------- Start ---------- */
 $('rtDate').textContent = RT_DATE;
-$('tmdb').hidden = !POSTERS.length;
 addEventListener('scroll', () => streams.forEach(s => s.queue()), { passive: true });
 let size = innerWidth + 'x' + innerHeight, timer;
 addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => {

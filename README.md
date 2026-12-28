@@ -4,7 +4,7 @@ Interaktiver Zeitstrahl mit 144 Marvel-Titeln in chronologischer Reihenfolge, MC
 
 - `titles.js`: alle Titel, eine Zeile pro Eintrag. Danach `node check.mjs` laufen lassen.
 - `app.js`: Zeichnen, Filter, Details, Speichern (nur im Browser).
-- `fetchPosters.mjs`: holt fehlende Cover von TMDB. `TMDB_KEY=...` in `.env` eintragen, dann `node --env-file=.env fetchPosters.mjs`.
+- `fetchPosters.mjs`: holt fehlende Cover, Filme von Wikipedia und Serien von TVmaze: `node fetchPosters.mjs`. Kein Schlüssel nötig. Neue Bilder danach auf 480 px Breite verkleinern, TVmaze liefert bis zu 2 MB pro Bild.
 
 Lokal starten: `python -m http.server 8347 --bind 127.0.0.1`, dann http://localhost:8347 öffnen.
 
@@ -14,4 +14,4 @@ Lokal starten: `python -m http.server 8347 --bind 127.0.0.1`, dann http://localh
 - Jahr der Handlung MCU: [Wikipedia, MCU timeline](https://en.wikipedia.org/wiki/Marvel_Cinematic_Universe_timeline)
 - Wertungen Nicht-MCU: [Wikipedia, Filme nach Marvel-Comics](https://en.wikipedia.org/wiki/List_of_films_based_on_Marvel_Comics_publications), Serien direkt bei Rotten Tomatoes
 - Agents of S.H.I.E.L.D., Inhumans, Runaways, Cloak & Dagger und die „ca.“-Jahre: eigene Einordnung nach Ausstrahlung und Handlung
-- Cover: [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB.
+- Cover: Filme [Wikipedia](https://en.wikipedia.org/) (geschützte Filmplakate, keine freie Lizenz), Serien [TVmaze](https://www.tvmaze.com/) (CC BY-SA)
