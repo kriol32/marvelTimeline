@@ -162,28 +162,21 @@ Fantastic Four|F|2015|ca. 2015|2015|9|Fantastic Four, Doctor Doom|Junge Fassung:
 Helstrom: Season 1|S|2020|ca. 2020|2020|27|Helstrom|Die Kinder eines Serienmörders jagen Dämonen und haben selbst einen in der Familie.`,
 };
 
-// Was einen Titel spoilert, der im Zeitstrahl erst später kommt: id: [Stelle, betroffene ids]
-// Nur nennen, welcher Titel betroffen ist, nie was passiert. Reine Vorfreude-Szenen (z. B. Iron Man 2) stehen nicht hier
+// Titel, die früher spielen, aber etwas aus einem später spielenden Titel verraten: id: [Stelle, betroffene id]
+// Hinleitungen und Vorschau-Szenen (z. B. Ms. Marvel zu The Marvels) zählen nicht. Hier nie schreiben, was verraten wird
 export const SPOILERS = {
-  'the-fantastic-four-first-steps-2025': ['Die erste Szene im Abspann', 'avengers-doomsday-2026'],
-  'captain-marvel-2019': ['Die erste Szene im Abspann', 'avengers-infinity-war-2018', 'avengers-endgame-2019'],
+  'x-men-days-of-future-past-2014': ['Die Handlung', 'x-men-the-last-stand-2006'],
+  'x-men-origins-wolverine-2009': ['Die Handlung', 'x2-2003'],
+  'captain-marvel-2019': ['Die erste Szene im Abspann', 'avengers-infinity-war-2018'],
   'agents-of-s-h-i-e-l-d-season-1-2013': ['Die Handlung ab Folge 17', 'captain-america-the-winter-soldier-2014'],
   'agents-of-s-h-i-e-l-d-season-2-2014': ['Die Handlung ab Folge 20', 'avengers-age-of-ultron-2015'],
-  'ant-man-2015': ['Die zweite Szene im Abspann', 'captain-america-civil-war-2016'],
   'agents-of-s-h-i-e-l-d-season-3-2015': ['Die Handlung ab Folge 20', 'captain-america-civil-war-2016'],
   'black-widow-2021': ['Die Szene nach dem Abspann', 'avengers-endgame-2019'],
-  'doctor-strange-2016': ['Die erste Szene im Abspann', 'thor-ragnarok-2017'],
   'ant-man-and-the-wasp-2018': ['Der Abspann', 'avengers-infinity-war-2018'],
-  'avengers-endgame-2019': ['Das neue Ende der Kinofassung „Encore“ von 2026', 'avengers-doomsday-2026'],
-  'deadpool-wolverine-2024': ['Die Handlung', 'logan-2017'],
-  'spider-man-no-way-home-2021': ['Der Trailer nach dem Abspann', 'doctor-strange-in-the-multiverse-of-madness-2022'],
-  'ms-marvel-season-1-2022': ['Die Szene im Abspann der letzten Folge', 'the-marvels-2023'],
-  'ant-man-and-the-wasp-quantumania-2023': ['Die zweite Szene im Abspann', 'loki-season-2-2023'],
-  'thunderbolts-2025': ['Die zweite Szene im Abspann', 'avengers-doomsday-2026'],
-  'x-men-days-of-future-past-2014': ['Die Handlung', 'x-men-the-last-stand-2006', 'the-wolverine-2013'],
   'deadpool-2-2018': ['Der Anfang', 'logan-2017'],
-  'venom-let-there-be-carnage-2021': ['Die Szene im Abspann', 'spider-man-far-from-home-2019', 'spider-man-no-way-home-2021'],
-  'morbius-2022': ['Der Abspann', 'spider-man-no-way-home-2021'],
+  'venom-let-there-be-carnage-2021': ['Die Szene im Abspann', 'spider-man-far-from-home-2019'],
+  'marvel-zombies-season-1-2025': ['Die Handlung', 'what-if-season-1-2021'],
+  'deadpool-wolverine-2024': ['Die Handlung', 'logan-2017'],
 };
 
 const TYPES = { F: 'Film', S: 'Serie', K: 'Kurzfilm', P: 'Special' };

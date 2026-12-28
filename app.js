@@ -59,11 +59,11 @@ function drawTrunk(g, cols, mid, from, to) {
   }
 }
 
-// Handlung lässt sich nicht überspringen, ein Abspann schon
+// Einen Abspann kann man aufheben, eine Handlung nicht
 function warning(id) {
   if (!SPOILERS[id]) return '';
-  const [where, ...hit] = SPOILERS[id], names = hit.map(h => `„${TITLES.find(t => t.id === h).title}“`).join(' und ');
-  return `${where} kann ${names} spoilern. ${/Abspann|Encore/.test(where) ? 'Heb dir das für danach auf.' : `Schau ${hit.length > 1 ? 'beide' : 'das'} am besten vorher.`}`;
+  const [where, hit] = SPOILERS[id], name = `„${TITLES.find(t => t.id === hit).title}“`;
+  return `${where} kann ${name} spoilern. ${where.includes('Abspann') ? 'Heb dir das für danach auf.' : `Schau ${name} am besten vorher.`}`;
 }
 
 /* ---------- Ein Strom mit seinen Ästen ---------- */

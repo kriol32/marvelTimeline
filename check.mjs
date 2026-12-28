@@ -14,9 +14,11 @@ for (const u of Object.keys(UNIVERSES)) {
   console.log(UNIVERSES[u], list.length);
 }
 const at = id => { const t = TITLES.find(t => t.id === id); assert(t, `Spoiler: unbekannte id ${id}`); return t; };
-for (const [id, [where, ...hit]] of Object.entries(SPOILERS)) {
-  assert(where && hit.length, `Spoiler unvollständig: ${id}`);
-  for (const h of hit) assert(byStory(at(id), at(h)) < 0, `Spoiler: ${h} kommt gar nicht nach ${id}`);
+for (const [id, [where, hit]] of Object.entries(SPOILERS)) {
+  const a = at(id), b = at(hit);
+  assert(where && byStory(a, b) < 0, `Spoiler: ${hit} spielt nicht nach ${id}`);
+  // Was früher erschien, kann nur neugierig machen. Ein Jahr Spielraum, weil Staffeln über den Jahreswechsel laufen
+  assert(a.released + 1 >= b.released, `Spoiler: ${id} erschien vor ${hit}`);
 }
 console.log('Spoiler-Warnungen', Object.keys(SPOILERS).length);
 console.log('ok', TITLES.length);
