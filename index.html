@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marvel-Zeitstrahl</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#050b1f">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="claude:search" content="Interaktiver Zeitstrahl aller Marvel-Filme und -Serien in chronologischer Reihenfolge, MCU und Nicht-MCU. Jeder Titel ist ein leuchtender Ast an einem Strom der Zeit. Man filtert nach Filmen, Serien und Figuren, hakt Gesehenes ab und vergibt Sterne. Marvel timeline, watch order, watchlist tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Marvel-Zeitstrahl</h1>
+  <p id="progress" aria-live="polite"></p>
+  <button id="next" type="button"></button>
+</header>
+<form id="filters" autocomplete="off" aria-label="Filter">
+  <fieldset><legend class="sr">Filme oder Serien</legend>
+    <label><input type="radio" name="kind" value="all" checked><span>Alles</span></label>
+    <label><input type="radio" name="kind" value="film"><span>Filme</span></label>
+    <label><input type="radio" name="kind" value="series"><span>Serien</span></label>
+  </fieldset>
+  <fieldset><legend class="sr">MCU oder nicht</legend>
+    <label><input type="radio" name="world" value="mcu" checked><span>MCU</span></label>
+    <label><input type="radio" name="world" value="non"><span>Nicht-MCU</span></label>
+    <label><input type="radio" name="world" value="all"><span>Beides</span></label>
+  </fieldset>
+  <fieldset id="viewSet"><legend class="sr">Ansicht</legend>
+    <label><input type="radio" name="view" value="split" checked><span>Nach Universum</span></label>
+    <label><input type="radio" name="view" value="mixed"><span>Gemischt</span></label>
+  </fieldset>
+  <label class="who">Figur <select name="who" id="who"><option value="">alle</option></select></label>
+</form>
+<main id="streams"></main>
+<footer>
+  <p>Reihenfolge des MCU nach <a href="https://editorial.rottentomatoes.com/guide/marvel-movies-in-order/">Rotten Tomatoes</a>, ergänzt um Serien, die dort fehlen. „ca.“ heißt: Das Jahr der Handlung ist nicht eindeutig. RT ist die Kritikerwertung von Rotten Tomatoes, Stand <span id="rtDate"></span>. Häkchen und Sterne bleiben nur in diesem Browser gespeichert.</p>
+  <p id="tmdb" hidden>This product uses the TMDB API but is not endorsed or certified by TMDB. Cover von <a href="https://www.themoviedb.org">TMDB</a>.</p>
+  <p>Privates Fanprojekt, nicht von Marvel.</p>
+</footer>
+<dialog id="detail" aria-labelledby="dTitle">
+  <button id="dClose" type="button" aria-label="Schließen">×</button>
+  <div id="dPoster"></div>
+  <div class="info">
+    <h2 id="dTitle"></h2>
+    <p id="dMeta"></p>
+    <p id="dDesc"></p>
+    <p id="dRt"></p>
+    <div id="dChars"></div>
+    <label class="seen"><input type="checkbox" id="dSeen"><span>Gesehen</span></label>
+    <fieldset id="dStars"><legend>Deine Wertung</legend></fieldset>
+    <div class="nav"><button type="button" id="dPrev">Davor</button><button type="button" id="dNext">Danach</button></div>
+  </div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
