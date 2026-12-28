@@ -1,4 +1,4 @@
-import { TITLES, UNIVERSES, RT_DATE, byStory } from './titles.js';
+import { TITLES, UNIVERSES, RT_DATE, SPOILERS, byStory } from './titles.js';
 import { POSTERS } from './posters.js';
 
 const $ = id => document.getElementById(id);
@@ -59,6 +59,13 @@ function drawTrunk(g, cols, mid, from, to) {
   }
 }
 
+// Handlung lässt sich nicht überspringen, ein Abspann schon
+function warning(id) {
+  if (!SPOILERS[id]) return '';
+  const [where, ...hit] = SPOILERS[id], names = hit.map(h => `„${TITLES.find(t => t.id === h).title}“`).join(' und ');
+  return `${where} kann ${names} spoilern. ${/Abspann|Encore/.test(where) ? 'Heb dir das für danach auf.' : `Schau ${hit.length > 1 ? 'beide' : 'das'} am besten vorher.`}`;
+}
+
 /* ---------- Ein Strom mit seinen Ästen ---------- */
 let streams = [];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -89,7 +96,7 @@ function makeStream(titles, name, alone) {
     const b = { t, x0, y0: mid + wave(x0), x1, y1: mid + (up ? -len : len), seed: i * 977 + 5, glow: store.seen[t.id] ? 1 : .5 };
     const c = b.card = el('button', up ? 'card up' : 'card'); c.type = 'button';
     c.style.left = x1 + 'px'; c.style.top = b.y1 + (up ? 6 : -6) + 'px';
-    b.info = el('span');
+    b.info = el('span'); c.toggleAttribute('data-warn', t.id in SPOILERS);
     // Oben steht der Text über dem Cover, damit das Cover am Ast hängt
     up ? c.append(el('b', '', t.title), b.info, poster(t, true)) : c.append(poster(t, true), el('b', '', t.title), b.info);
     c.onclick = () => open(t.id);
@@ -106,27 +113,46 @@ function makeStream(titles, name, alone) {
   });
 
   const tiles = Array.from({ length: Math.ceil(W / TILE) }, () => null);
-  const drawTile = i => {
+  const drawTile = function* (i) {
     const from = i * TILE, w = Math.min(TILE, W - from), dpr = Math.min(2, devicePixelRatio || 1);
     let c = tiles[i];
-    if (!c) { c = tiles[i] = el('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `left:${from}px;width:${w}px;height:${H}px`; stage.prepend(c); }
+    if (!c) { c = tiles[i] = el('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `left:${from}px;width:${w}px;height:${H}px`; }
     c.width = w * dpr; c.height = H * dpr;
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, -from * dpr, 0); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     // 110px Rand: so weit ragen die Blitze seitlich höchstens hinaus
-    for (const b of branches) if (b.x1 + 110 > from && b.x0 - 110 < from + w) drawBranch(g, b);
+    for (const b of branches) if (b.x1 + 110 > from && b.x0 - 110 < from + w) { drawBranch(g, b); yield; }
     drawTrunk(g, cols, mid, from, from + w);
+    if (!c.isConnected) stage.prepend(c);
   };
-  let current;
+  // Kacheln in kleinen Schritten zeichnen, die nächste zuerst: am Stück würde das Scrollen stocken
+  let lo = 0, hi = -1, job, working;
+  const nextTile = () => {
+    const at = (scroller.scrollLeft + scroller.clientWidth / 2) / TILE - .5; let best = -1;
+    for (let i = lo; i <= hi; i++) if (!tiles[i] && (best < 0 || Math.abs(i - at) < Math.abs(best - at))) best = i;
+    return best;
+  };
+  const work = () => {
+    // Fehlt ein Stück, das man gerade sieht, darf es schneller gehen
+    const l = scroller.scrollLeft, hole = tiles.some((c, i) => !c?.isConnected && (i + 1) * TILE > l && i * TILE < l + scroller.clientWidth);
+    working = 0; const end = performance.now() + (hole ? 40 : 5);
+    do {
+      if (!job) { const i = nextTile(); if (i < 0) return; job = { i, steps: drawTile(i) }; }
+      if (job.steps.next().done) job = null;
+    } while (performance.now() < end);
+    working = requestAnimationFrame(work);
+  };
+  let current, follow;
   const paint = () => {
     const l = scroller.scrollLeft, r = l + scroller.clientWidth, box = root.getBoundingClientRect(), near = box.bottom > -300 && box.top < innerHeight + 300;
-    tiles.forEach((c, i) => {
-      const show = near && (i + 1) * TILE > l - 700 && i * TILE < r + 700;
-      if (show && !c) drawTile(i); else if (!show && c) { c.width = 0; c.remove(); tiles[i] = null; }
-    });
+    lo = Math.max(0, Math.floor((l - 1000) / TILE)); hi = near ? Math.min(tiles.length - 1, Math.floor((r + 1000) / TILE)) : -1;
+    // Erst eine Kachel später wegwerfen als holen, sonst wird am Rand ständig neu gezeichnet
+    tiles.forEach((c, i) => { if (c && (i < lo - 1 || i > hi + 1)) { if (job?.i === i) job = null; c.width = 0; c.remove(); tiles[i] = null; } });
+    if (!working) working = requestAnimationFrame(work);
     const b = branches.findLast(b => b.jump && b.x0 <= l + 60) || branches.find(b => b.jump);
     if (b && b.jump !== current) {
       current?.removeAttribute('aria-current'); current = b.jump; current.setAttribute('aria-current', 'true');
-      years.scrollTo({ left: current.offsetLeft - years.clientWidth / 2, behavior: smooth() });
+      // Leiste erst nachrücken, wenn das Scrollen pausiert: zwei Bewegungen zugleich ruckeln am Handy
+      clearTimeout(follow); follow = setTimeout(() => years.scrollTo({ left: current.offsetLeft - years.clientWidth / 2, behavior: smooth() }), 150);
     }
   };
   let queued; const queue = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; paint(); }); };
@@ -139,24 +165,38 @@ function makeStream(titles, name, alone) {
   const end = () => { if (drag?.moved) { const stop = e => { e.stopPropagation(); e.preventDefault(); }; scroller.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => scroller.removeEventListener('click', stop, true)); } drag = null; scroller.classList.remove('drag'); };
   const off = new AbortController();
   addEventListener('pointermove', move, { signal: off.signal }); addEventListener('pointerup', end, { signal: off.signal }); addEventListener('pointercancel', end, { signal: off.signal });
+  let aim = null, pos, last;
+  const glide = () => {
+    if (aim == null) return;
+    const now = performance.now(); pos += (aim - pos) * (1 - Math.exp((last - now) / 70)); last = now;
+    if (Math.abs(aim - pos) < .5) { pos = aim; aim = null; } else requestAnimationFrame(glide);
+    scroller.scrollLeft = pos;
+  };
+  addEventListener('pointerdown', () => { aim = null; }, { signal: off.signal });
   if (alone) scroller.addEventListener('wheel', e => {
     if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey || e.shiftKey) return;
     const max = scroller.scrollWidth - scroller.clientWidth, atEnd = e.deltaY > 0 ? scroller.scrollLeft >= max - 1 : scroller.scrollLeft <= 0;
-    if (!atEnd) { e.preventDefault(); scroller.scrollLeft += e.deltaMode ? e.deltaY * 40 : e.deltaY; }
+    if (atEnd) return;
+    e.preventDefault();
+    const d = e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    // Touchpads liefern schon weiche kleine Schritte, nur Mausräder springen
+    if (calm.matches || Math.abs(d) < 40) { aim = null; scroller.scrollLeft += d; return; }
+    if (aim == null) { pos = scroller.scrollLeft; last = performance.now(); requestAnimationFrame(glide); }
+    aim = Math.max(0, Math.min(max, (aim ?? pos) + d));
   }, { passive: false });
 
   const label = b => {
     const seen = store.seen[b.t.id], stars = store.stars[b.t.id];
     b.card.toggleAttribute('data-seen', !!seen);
     b.info.textContent = [alone && b.t.universe !== 'mcu' ? UNIVERSES[b.t.universe] : b.t.type, stars ? '★'.repeat(stars) : b.t.rt != null && `RT ${b.t.rt} %`].filter(Boolean).join(', ');
-    b.card.setAttribute('aria-label', `${b.t.title}, ${b.t.type}, ${b.t.label}${seen ? ', gesehen' : ''}${stars ? `, ${stars} Sterne` : ''}`);
+    b.card.setAttribute('aria-label', `${b.t.title}, ${b.t.type}, ${b.t.label}${seen ? ', gesehen' : ''}${b.t.id in SPOILERS ? ', Spoiler-Warnung' : ''}${stars ? `, ${stars} Sterne` : ''}`);
   };
   branches.forEach(label);
 
-  const redraw = b => tiles.forEach((c, i) => { if (c && b.x1 + 110 > i * TILE && b.x0 - 110 < (i + 1) * TILE) drawTile(i); });
+  const redraw = b => tiles.forEach((c, i) => { if (c && b.x1 + 110 > i * TILE && b.x0 - 110 < (i + 1) * TILE) { if (job?.i === i) job = null; for (const _ of drawTile(i)); } });
   return {
     root, paint, queue, titles,
-    destroy: () => off.abort(),
+    destroy: () => { off.abort(); clearTimeout(follow); cancelAnimationFrame(working); },
     update(id) {
       const b = branches.find(b => b.t.id === id); if (!b) return;
       label(b);
@@ -229,6 +269,7 @@ function fill() {
   $('dTitle').textContent = t.title;
   $('dMeta').textContent = `${t.type}, ${t.universe === 'mcu' ? 'MCU' : `Nicht-MCU (${UNIVERSES[t.universe]})`}. Spielt: ${t.label}. Erschienen: ${t.released}.`;
   $('dDesc').textContent = t.desc;
+  $('dWarn').hidden = !SPOILERS[t.id]; $('dWarnText').textContent = warning(t.id);
   $('dRt').textContent = t.rt == null ? 'Rotten Tomatoes: keine Wertung' : `Rotten Tomatoes: ${t.rt} %`;
   $('dChars').replaceChildren(...t.chars.filter(c => counts[c] > 1).map(c => { const b = el('button', '', `Alles mit ${c}`); b.type = 'button'; b.onclick = () => { form.elements.who.value = c; form.elements.kind.value = 'all'; form.elements.world.value = 'all'; dlg.close(); render(t.id); }; return b; }));
   $('dSeen').checked = !!store.seen[t.id];

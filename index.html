@@ -36,9 +36,13 @@
 </form>
 <main id="streams"></main>
 <footer>
+  <details>
+  <summary>Quellen und Hinweise</summary>
   <p>Reihenfolge des MCU nach <a href="https://editorial.rottentomatoes.com/guide/marvel-movies-in-order/">Rotten Tomatoes</a>, ergänzt um Serien, die dort fehlen. „ca.“ heißt: Das Jahr der Handlung ist nicht eindeutig. RT ist die Kritikerwertung von Rotten Tomatoes, Stand <span id="rtDate"></span>. Häkchen und Sterne bleiben nur in diesem Browser gespeichert.</p>
+  <p>Das gelbe Ausrufezeichen heißt: Etwas daran, meist der Abspann, kann einen Titel spoilern, der im Zeitstrahl erst später kommt. Tipp auf das Cover, dann steht dort, welchen.</p>
   <p>Cover der Filme von <a href="https://en.wikipedia.org/">Wikipedia</a>, Cover der Serien von <a href="https://www.tvmaze.com/">TVmaze</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>), verkleinert. Die Rechte an den Postern liegen bei den Studios.</p>
   <p>Privates Fanprojekt, nicht von Marvel.</p>
+  </details>
 </footer>
 <dialog id="detail" aria-labelledby="dTitle">
   <button id="dClose" type="button" aria-label="Schließen">×</button>
@@ -47,6 +51,7 @@
     <h2 id="dTitle"></h2>
     <p id="dMeta"></p>
     <p id="dDesc"></p>
+    <p id="dWarn" hidden><b>Achtung, Spoiler!</b> <span id="dWarnText"></span></p>
     <p id="dRt"></p>
     <div id="dChars"></div>
     <label class="seen"><input type="checkbox" id="dSeen"><span>Gesehen</span></label>

@@ -1,6 +1,6 @@
 // Prüft die Titelliste: node check.mjs
 import assert from 'node:assert';
-import { TITLES, UNIVERSES } from './titles.js';
+import { TITLES, UNIVERSES, SPOILERS, byStory } from './titles.js';
 
 assert.equal(new Set(TITLES.map(t => t.id)).size, TITLES.length, 'doppelte id');
 for (const t of TITLES) {
@@ -13,4 +13,10 @@ for (const u of Object.keys(UNIVERSES)) {
   list.reduce((a, b) => (assert(a.year <= b.year, `Reihenfolge: ${a.title} vor ${b.title}`), b));
   console.log(UNIVERSES[u], list.length);
 }
+const at = id => { const t = TITLES.find(t => t.id === id); assert(t, `Spoiler: unbekannte id ${id}`); return t; };
+for (const [id, [where, ...hit]] of Object.entries(SPOILERS)) {
+  assert(where && hit.length, `Spoiler unvollständig: ${id}`);
+  for (const h of hit) assert(byStory(at(id), at(h)) < 0, `Spoiler: ${h} kommt gar nicht nach ${id}`);
+}
+console.log('Spoiler-Warnungen', Object.keys(SPOILERS).length);
 console.log('ok', TITLES.length);

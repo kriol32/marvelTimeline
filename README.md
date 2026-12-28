@@ -14,4 +14,5 @@ Lokal starten: `python -m http.server 8347 --bind 127.0.0.1`, dann http://localh
 - Jahr der Handlung MCU: [Wikipedia, MCU timeline](https://en.wikipedia.org/wiki/Marvel_Cinematic_Universe_timeline)
 - Wertungen Nicht-MCU: [Wikipedia, Filme nach Marvel-Comics](https://en.wikipedia.org/wiki/List_of_films_based_on_Marvel_Comics_publications), Serien direkt bei Rotten Tomatoes
 - Agents of S.H.I.E.L.D., Inhumans, Runaways, Cloak & Dagger und die „ca.“-Jahre: eigene Einordnung nach Ausstrahlung und Handlung
+- Spoiler-Warnungen (`SPOILERS` in `titles.js`): [Wikipedia, Abspannszenen im MCU](https://en.wikipedia.org/wiki/Mid-credits_and_post-credits_scenes_in_the_Marvel_Cinematic_Universe) und die Wikipedia-Artikel der einzelnen Filme und Staffeln
 - Cover: Filme [Wikipedia](https://en.wikipedia.org/) (geschützte Filmplakate, keine freie Lizenz), Serien [TVmaze](https://www.tvmaze.com/) (CC BY-SA)
