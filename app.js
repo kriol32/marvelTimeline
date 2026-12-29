@@ -30,16 +30,21 @@ function warning(id) {
 let streams = [];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-// Mit later lädt das Cover erst, wenn load() kommt. loading=lazy bremst: der Browser prüft dann bei jedem Bild alle Cover
-function poster(t, later) {
-  const p = el('div', 'poster');
-  if (POSTERS[t.id]) { const i = el('img'); i.alt = ''; i.draggable = false; const load = () => { i.src = `posters/${POSTERS[t.id]}`; }; if (later) p.load = load; else load(); p.append(i); }
-  else p.textContent = t.type;
+// Cover als Hintergrund statt <img>: ein runder Ausschnitt um jedes Bild wäre je eine Ebene mehr, und die bremsen jedes Bild beim Scrollen
+function poster(t) {
+  const p = el('div', 'poster', POSTERS[t.id] ? null : t.type);
+  // Erst zeigen, wenn es fertig entpackt ist
+  p.load = async () => {
+    if (!POSTERS[t.id]) return;
+    const i = new Image(); i.src = `posters/${POSTERS[t.id]}`;
+    try { await i.decode(); } catch { p.textContent = t.type; return; }
+    p.style.backgroundImage = `url("${i.src}")`;
+  };
   return p;
 }
 
 function makeStream(titles, name, alone) {
-  const root = el('section', 'stream'), years = el('nav', 'years'), scroller = el('div', 'scroller'), stage = el('div', 'stage');
+  const root = el('section', 'stream'), years = el('nav', 'years'), scroller = el('div', 'scroller'), stage = el('div', 'stage wait');
   if (name) { const h = el('h2', '', name + ' '); h.append(el('small', '', `${titles.length} Titel`)); root.append(h); }
   years.setAttribute('aria-label', 'Zu einem Jahr springen');
   root.append(years, scroller); scroller.append(stage); $('streams').append(root);
@@ -55,11 +60,12 @@ function makeStream(titles, name, alone) {
     const up = i % 2 === 0, len = i % 4 < 2 ? far : near, x0 = PAD + i * GAP, x1 = x0 + 96;
     const b = { t, universe: t.universe, x0, y0: mid + wave(x0), x1, y1: mid + (up ? -len : len), seed: i * 977 + 5, glow: store.seen[t.id] ? 1 : .5 };
     const c = b.card = el('button', up ? 'card up' : 'card'); c.type = 'button';
-    c.style.left = x1 + 'px'; c.style.top = b.y1 + (up ? 6 : -6) + 'px';
+    // Feste Plätze statt translate, aus demselben Grund
+    c.style.left = x1 - 78 + 'px'; if (up) c.style.bottom = H - b.y1 - 6 + 'px'; else c.style.top = b.y1 - 6 + 'px';
     b.info = el('span'); c.toggleAttribute('data-warn', t.id in SPOILERS);
     // Oben steht der Text über dem Cover, damit das Cover am Ast hängt
-    const p = poster(t, true); b.load = p.load;
-    up ? c.append(el('b', '', t.title), b.info, p) : c.append(p, el('b', '', t.title), b.info);
+    const p = poster(t), name = el('b', t.title.length > 30 ? 'long' : '', t.title); b.load = p.load;
+    up ? c.append(name, b.info, p) : c.append(p, name, b.info);
     c.onclick = () => open(t.id);
     // Tastatur: Karte in Sicht holen, ohne beim Anklicken zu springen
     c.onfocus = () => { if (c.matches(':focus-visible')) scroller.scrollTo({ left: x1 - scroller.clientWidth / 2, behavior: smooth() }); };
@@ -78,6 +84,16 @@ function makeStream(titles, name, alone) {
   // 110px Rand: so weit ragen die Blitze seitlich höchstens hinaus
   const touches = (b, i) => b.x1 + 110 > i * TILE && b.x0 - 110 < (i + 1) * TILE;
   let lo = 0, hi = -1, busy;
+  // Strom, Jahre und Cover erscheinen zusammen. Hängt das Netz, kommen fehlende Cover nach
+  const covers = [];
+  const reveal = async () => {
+    if (!stage.classList.contains('wait') || hi < 0) return;
+    const l = scroller.scrollLeft, r = l + scroller.clientWidth;
+    if (tiles.some((c, i) => !c && (i + 1) * TILE > l && i * TILE < r)) return;
+    await Promise.race([Promise.all(covers), new Promise(r => setTimeout(r, 1500))]);
+    stage.offsetWidth; // sonst springt das zuletzt eingesetzte Stück ohne Einblenden rein
+    stage.classList.remove('wait');
+  };
   const work = async () => {
     if (busy) return;
     const at = (scroller.scrollLeft + scroller.clientWidth / 2) / TILE - .5; let i = -1;
@@ -97,16 +113,16 @@ function makeStream(titles, name, alone) {
       c.style.cssText = `left:${from}px;width:${w}px;height:${H}px`; c.width = image.width; c.height = image.height;
       c.getContext('bitmaprenderer').transferFromImageBitmap(image);
       old ? old.after(c) : stage.prepend(c);
-      if (!calm.matches) c.animate({ opacity: [0, 1] }, old ? 500 : 150);
-      if (old) { if (calm.matches) old.remove(); else old.animate({ opacity: [1, 0] }, { delay: 500, duration: 300 }).onfinish = () => old.remove(); }
+      if (old && calm.matches) old.remove();
+      else if (old) { c.animate({ opacity: [0, 1] }, 500); old.animate({ opacity: [1, 0] }, { delay: 500, duration: 300 }).onfinish = () => old.remove(); }
     }
-    work();
+    reveal(); work();
   };
   let current, follow;
   const paint = () => {
-    const l = scroller.scrollLeft, r = l + scroller.clientWidth, box = root.getBoundingClientRect(), near = box.bottom > -300 && box.top < innerHeight + 300;
+    const l = scroller.scrollLeft, r = l + scroller.clientWidth, box = root.getBoundingClientRect(), near = box.bottom > -600 && box.top < innerHeight + 600;
     lo = Math.max(0, Math.floor((l - 1000) / TILE)); hi = near ? Math.min(tiles.length - 1, Math.floor((r + 1000) / TILE)) : -1;
-    if (near) branches.forEach(b => { if (b.load && b.x1 > l - 1200 && b.x1 < r + 1200) { b.load(); b.load = null; } });
+    if (near) branches.forEach(b => { if (b.load && b.x1 > l - 1200 && b.x1 < r + 1200) { const p = b.load(); if (b.x1 > l - 80 && b.x1 < r + 80) covers.push(p); b.load = null; } });
     // Erst eine Kachel später wegwerfen als holen, sonst wird am Rand ständig neu gezeichnet
     tiles.forEach((c, i) => { if (c && (i < lo - 1 || i > hi + 1)) { c.width = 0; c.remove(); tiles[i] = null; } });
     work();
@@ -126,11 +142,13 @@ function makeStream(titles, name, alone) {
   const move = e => { if (!drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 5) { drag.moved = true; scroller.classList.add('drag'); } if (drag.moved) scroller.scrollLeft = drag.l - d; };
   const end = () => { if (drag?.moved) { const stop = e => { e.stopPropagation(); e.preventDefault(); }; scroller.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => scroller.removeEventListener('click', stop, true)); } drag = null; scroller.classList.remove('drag'); };
   addEventListener('pointermove', move, { signal: off.signal }); addEventListener('pointerup', end, { signal: off.signal }); addEventListener('pointercancel', end, { signal: off.signal });
-  let aim = null, pos, last;
+  let aim = null, pos, last, speed;
   const glide = () => {
     if (aim == null) return;
-    const now = performance.now(); pos += (aim - pos) * (1 - Math.exp((last - now) / 70)); last = now;
-    if (Math.abs(aim - pos) < .5) { pos = aim; aim = null; } else requestAnimationFrame(glide);
+    // Gedämpfte Feder: behält ihren Schwung von Raste zu Raste. Nach einem Hänger läuft sie weiter, statt zu springen
+    const now = performance.now(), dt = Math.min(.034, (now - last) / 1000), w = 13, d = pos - aim, k = (speed + w * d) * dt, e = Math.exp(-w * dt); last = now;
+    pos = aim + (d + k) * e; speed = (speed - w * k) * e;
+    if (Math.abs(aim - pos) < .5 && Math.abs(speed) < 20) { pos = aim; aim = null; } else requestAnimationFrame(glide);
     scroller.scrollLeft = pos;
   };
   addEventListener('pointerdown', () => { aim = null; }, { signal: off.signal });
@@ -142,7 +160,7 @@ function makeStream(titles, name, alone) {
     const d = e.deltaMode ? e.deltaY * 40 : e.deltaY;
     // Touchpads liefern schon weiche kleine Schritte, nur Mausräder springen
     if (calm.matches || Math.abs(d) < 40) { aim = null; scroller.scrollLeft += d; return; }
-    if (aim == null) { pos = scroller.scrollLeft; last = performance.now(); requestAnimationFrame(glide); }
+    if (aim == null) { pos = scroller.scrollLeft; speed = 0; last = performance.now(); requestAnimationFrame(glide); }
     aim = Math.max(0, Math.min(max, (aim ?? pos) + d));
   }, { passive: false });
 
@@ -272,7 +290,7 @@ let openId;
 const change = () => { save(); streams.forEach(s => s.update(openId)); status(); fill(); };
 function fill() {
   const i = list.findIndex(t => t.id === openId), t = list[i];
-  $('dPoster').replaceChildren(poster(t));
+  const cover = poster(t); cover.load(); $('dPoster').replaceChildren(cover);
   $('dTitle').textContent = t.title;
   $('dMeta').textContent = `${t.type}, ${t.universe === 'mcu' ? 'MCU' : `Nicht-MCU (${UNIVERSES[t.universe]})`}. Spielt: ${t.label}. Erschienen: ${t.released}.`;
   $('dDesc').textContent = t.desc;
