@@ -1,4 +1,4 @@
-import { TITLES, UNIVERSES, RT_DATE, SPOILERS, byStory } from './titles.js';
+import { TITLES, UNIVERSES, RT_DATE, SPOILERS, byStory, coverId } from './titles.js';
 import { POSTERS } from './posters.js';
 
 const $ = id => document.getElementById(id);
@@ -160,7 +160,7 @@ function makeStream(titles, name, alone) {
 
   // Maus: ziehen, und bei nur einem Strom auch mit dem Rad seitlich
   let drag = null;
-  scroller.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0 && e.offsetY < scroller.clientHeight) drag = { x: e.clientX, l: scroller.scrollLeft, moved: false }; });
+  scroller.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, l: scroller.scrollLeft, moved: false }; });
   const move = e => { if (!drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 5) { drag.moved = true; scroller.classList.add('drag'); } if (drag.moved) scroller.scrollLeft = drag.l - d; };
   const end = () => { if (drag?.moved) { const stop = e => { e.stopPropagation(); e.preventDefault(); }; scroller.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => scroller.removeEventListener('click', stop, true)); } drag = null; scroller.classList.remove('drag'); };
   const off = new AbortController();
@@ -226,18 +226,67 @@ function yearShort(t) {
 const form = $('filters');
 const counts = {};
 TITLES.forEach(t => t.chars.forEach(c => { counts[c] = (counts[c] || 0) + 1; }));
-Object.keys(counts).filter(c => counts[c] > 1).sort((a, b) => a.localeCompare(b, 'de')).forEach(c => $('who').append(new Option(`${c} (${counts[c]})`, c)));
 for (const [k, v] of Object.entries(store.filters)) {
-  const f = form.elements[k]; if (!f) continue;
-  f.value = v; if (k === 'who' && f.selectedIndex < 0) f.value = '';
+  const f = form.elements[k]; if (!f || (k === 'who' && !(counts[v] > 1))) continue;
+  f.value = v;
 }
+
+// Figuren-Liste: die Marke folgt Maus und Tastatur und kehrt sonst zur Auswahl zurück
+const who = form.elements.who, pick = $('pick'), panel = $('panel'), find = $('find'), mark = $('mark');
+const face = c => { const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.src = `posters/${POSTERS[coverId(c)]}`; return i; };
+const people = ['', ...Object.keys(counts).filter(c => counts[c] > 1).sort((a, b) => a.localeCompare(b, 'de'))].map(c => {
+  const b = el('button'); b.type = 'button'; b.value = c;
+  if (c) b.append(face(c));
+  b.append(el('span', '', c || 'Alle Figuren'), el('small', '', c ? counts[c] : TITLES.length));
+  b.onclick = () => { who.value = c; panel.hidePopover(); pick.focus(); render(); };
+  $('whoList').append(b); return b;
+});
+const chosen = () => people.find(b => b.value === who.value), shown = () => people.filter(b => !b.hidden);
+function markAt(b) {
+  mark.hidden = !b; people.forEach(p => p.classList.toggle('at', p === b));
+  if (b) { mark.style.top = b.offsetTop + 'px'; mark.style.height = b.offsetHeight + 'px'; }
+}
+find.oninput = () => {
+  const q = find.value.trim().toLowerCase();
+  people.forEach(b => { b.hidden = !b.value.toLowerCase().includes(q); });
+  $('none').hidden = shown().length > 0; markAt(q ? shown()[0] : chosen());
+};
+$('whoList').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b) markAt(b); });
+$('whoList').addEventListener('pointerleave', () => find.oninput());
+$('whoList').addEventListener('focusin', e => markAt(e.target));
+panel.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target === find) { e.preventDefault(); shown()[0]?.click(); }
+  const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return;
+  e.preventDefault();
+  const s = shown(), i = s.indexOf(document.activeElement) + d; (i < 0 ? find : s[Math.min(i, s.length - 1)])?.focus();
+});
+panel.addEventListener('beforetoggle', e => {
+  if (e.newState !== 'open') return;
+  const r = pick.getBoundingClientRect(), w = document.documentElement.clientWidth;
+  panel.style.top = r.bottom + 6 + 'px'; panel.style.left = Math.max(12, Math.min(r.left, w - 372)) + 'px';
+  panel.style.maxHeight = Math.max(260, Math.min(560, innerHeight - r.bottom - 18)) + 'px';
+});
+panel.addEventListener('toggle', e => {
+  if (e.newState !== 'open') return;
+  find.value = ''; find.oninput(); chosen().scrollIntoView({ block: 'nearest' });
+  if (matchMedia('(hover:hover)').matches) find.focus(); // am Handy ginge sonst gleich die Tastatur auf
+});
+
+function showChoice() {
+  const c = who.value;
+  pick.toggleAttribute('data-on', !!c);
+  pick.replaceChildren(...(c ? [face(c)] : []), el('span', c ? 'sr' : 'soft', 'Figur: '), c || 'Alle', el('i'));
+  people.forEach(b => b.setAttribute('aria-pressed', b.value === c));
+  form.querySelectorAll('fieldset').forEach(f => { const l = f.querySelector('input:checked').parentElement; f.style.setProperty('--x', l.offsetLeft + 'px'); f.style.setProperty('--w', l.offsetWidth + 'px'); });
+}
+document.fonts.ready.then(showChoice);
 
 let list = [];
 function render(keep) {
   const f = Object.fromEntries(new FormData(form));
   f.view ??= form.elements.view.value;
   store.filters = f; save();
-  $('viewSet').disabled = f.world === 'mcu';
+  $('viewSet').disabled = f.world === 'mcu'; showChoice();
   list = TITLES.filter(t => (f.kind === 'all' || (f.kind === 'series') === t.isSeries) && (f.world === 'all' || (f.world === 'mcu') === (t.universe === 'mcu')) && (!f.who || t.chars.includes(f.who)));
   streams.forEach(s => s.destroy()); $('streams').replaceChildren();
   if (!list.length) { streams = []; $('streams').append(el('p', 'empty', 'Dazu gibt es keinen Titel. Stell einen Filter zurück.')); }

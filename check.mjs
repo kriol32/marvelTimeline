@@ -1,6 +1,7 @@
 // Prüft die Titelliste: node check.mjs
 import assert from 'node:assert';
-import { TITLES, UNIVERSES, SPOILERS, byStory } from './titles.js';
+import { TITLES, UNIVERSES, SPOILERS, byStory, coverId } from './titles.js';
+import { POSTERS } from './posters.js';
 
 assert.equal(new Set(TITLES.map(t => t.id)).size, TITLES.length, 'doppelte id');
 for (const t of TITLES) {
@@ -21,4 +22,6 @@ for (const [id, [where, hit]] of Object.entries(SPOILERS)) {
   assert(a.released + 1 >= b.released, `Spoiler: ${id} erschien vor ${hit}`);
 }
 console.log('Spoiler-Warnungen', Object.keys(SPOILERS).length);
+const names = TITLES.flatMap(t => t.chars);
+for (const c of new Set(names)) if (names.indexOf(c) !== names.lastIndexOf(c)) assert(POSTERS[coverId(c)], `Figur ohne Cover: ${c}`);
 console.log('ok', TITLES.length);

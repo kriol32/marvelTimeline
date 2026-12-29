@@ -164,6 +164,18 @@ Helstrom: Season 1|S|2020|ca. 2020|2020|27|Helstrom|Die Kinder eines Serienmörd
 
 // Titel, die früher spielen, aber etwas aus einem später spielenden Titel verraten: id: [Stelle, betroffene id]
 // Hinleitungen und Vorschau-Szenen (z. B. Ms. Marvel zu The Marvels) zählen nicht. Hier nie schreiben, was verraten wird
+// Cover in der Figuren-Liste, wenn kein Titel so heißt wie die Figur oder der erste nicht gut passt
+export const COVERS = {
+  'Agent Coulson': 'agents-of-s-h-i-e-l-d-season-1-2013', 'Nick Fury': 'secret-invasion-season-1-2023', 'Peggy Carter': 'agent-carter-2015',
+  Bucky: 'captain-america-the-winter-soldier-2014', Falcon: 'captain-america-brave-new-world-2025', Hulk: 'the-incredible-hulk-2008',
+  'Scarlet Witch': 'wandavision-season-1-2021', Vision: 'visionquest-season-1-2026', 'Yelena Belova': 'thunderbolts-2025',
+  Thor: 'thor-2011', Thanos: 'avengers-infinity-war-2018', Kang: 'ant-man-and-the-wasp-quantumania-2023', 'Trevor Slattery': 'all-hail-the-king-2014',
+  'Doctor Doom': 'avengers-doomsday-2026', Kingpin: 'daredevil-born-again-season-1-2025', Punisher: 'the-punisher-season-1-2017',
+  'Spider-Man': 'spider-man-2002', Wolverine: 'the-wolverine-2013', 'X-Men': 'x-men-2000',
+  'Professor X': 'x-men-first-class-2011', Magneto: 'x-men-days-of-future-past-2014', Mystique: 'x-men-apocalypse-2016',
+};
+export const coverId = c => COVERS[c] || TITLES.find(t => t.title.includes(c))?.id;
+
 export const SPOILERS = {
   'x-men-days-of-future-past-2014': ['Die Handlung', 'x-men-the-last-stand-2006'],
   'x-men-origins-wolverine-2009': ['Die Handlung', 'x2-2003'],

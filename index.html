@@ -32,8 +32,16 @@
     <label><input type="radio" name="view" value="split" checked><span>Nach Universum</span></label>
     <label><input type="radio" name="view" value="mixed"><span>Gemischt</span></label>
   </fieldset>
-  <label class="who">Figur <select name="who" id="who"><option value="">alle</option></select></label>
+  <input type="hidden" name="who">
+  <button id="pick" type="button" popovertarget="panel" aria-haspopup="dialog"></button>
 </form>
+<div id="panel" popover role="dialog" aria-label="Figur auswählen">
+  <input id="find" type="search" placeholder="Figur suchen" aria-label="Figur suchen" autocomplete="off">
+  <div id="rows">
+    <div id="whoList"><div id="mark"></div></div>
+    <p id="none" hidden>Diese Figur gibt es hier nicht.</p>
+  </div>
+</div>
 <main id="streams"></main>
 <footer>
   <details>
