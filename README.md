@@ -3,7 +3,8 @@
 Interaktiver Zeitstrahl mit 144 Marvel-Titeln in chronologischer Reihenfolge, MCU und Nicht-MCU. Reines HTML, CSS und JavaScript ohne Build-Schritt.
 
 - `titles.js`: alle Titel, eine Zeile pro Eintrag. Danach `node check.mjs` laufen lassen.
-- `app.js`: Zeichnen, Filter, Details, Speichern (nur im Browser).
+- `app.js`: Zeitstrahl, Filter, Details, Speichern (nur im Browser).
+- `draw.js`: zeichnet den leuchtenden Strom im Hintergrund (Worker), damit das Scrollen flüssig bleibt.
 - `fetchPosters.mjs`: holt fehlende Cover, Filme von Wikipedia und Serien von TVmaze: `node fetchPosters.mjs`. Kein Schlüssel nötig. Neue Bilder danach auf 480 px Breite verkleinern, TVmaze liefert bis zu 2 MB pro Bild.
 
 Lokal starten: `python -m http.server 8347 --bind 127.0.0.1`, dann http://localhost:8347 öffnen.

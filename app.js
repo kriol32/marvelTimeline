@@ -1,5 +1,6 @@
 import { TITLES, UNIVERSES, RT_DATE, SPOILERS, byStory, coverId } from './titles.js';
 import { POSTERS } from './posters.js';
+import { wave } from './draw.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -11,53 +12,12 @@ let store = { seen: {}, stars: {}, filters: {} };
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* kein Speicher: läuft ohne weiter */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* siehe oben */ } };
 
-/* ---------- Zeichnen ---------- */
-const COLORS = {
-  mcu: ['120,190,255', '190,150,255', '225,240,255', '255,140,215'],
-  xmen: ['255,205,80', '255,170,60', '255,240,190', '120,170,255'],
-  spider: ['255,90,100', '255,130,150', '255,225,225', '110,150,255'],
-  sony: ['110,235,170', '160,255,210', '225,255,240', '120,170,255'],
-  other: ['255,150,80', '255,110,90', '255,230,205', '200,140,255'],
-};
+/* ---------- Zeichnen: macht draw.js im Hintergrund ---------- */
 const GAP = 150, PAD = 90, TILE = 512;
-let seed;
-const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const wob = a => (rnd() + rnd() - 1) * a;
-const wave = x => Math.sin(x / 310) * 16 + Math.sin(x / 127) * 6;
-
-function bolt(g, cols, x, y, a, len, w, alpha) {
-  g.lineWidth = w; g.strokeStyle = `rgba(${cols[rnd() * 4 | 0]},${alpha})`; g.beginPath(); g.moveTo(x, y);
-  for (let i = 0; i < len; i++) {
-    a += wob(.75); x += Math.cos(a) * 7; y += Math.sin(a) * 7; g.lineTo(x, y);
-    if (len > 4 && rnd() < .2) { g.stroke(); bolt(g, cols, x, y, a + wob(1.5), len * .55 | 0, w * .7, alpha * .85); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); }
-  }
-  g.stroke();
-}
-
-function drawBranch(g, b) {
-  seed = b.seed;
-  const cols = COLORS[b.t.universe], k = b.glow, { x0, y0, x1, y1 } = b, dir = Math.sign(y1 - y0);
-  const at = (t, o) => { const u = 1 - t, cx = x0 + (x1 - x0) * .75, cy = y0 + dir * 18; return [u * u * x0 + 2 * u * t * cx + t * t * x1 + o * u, u * u * y0 + 2 * u * t * cy + t * t * y1 + o * u * .6]; };
-  for (const [w, a] of [[26, .1], [12, .18]]) { g.lineWidth = w; g.strokeStyle = `rgba(${cols[0]},${a * k})`; g.beginPath(); for (let t = 0; t <= 1; t += .1) g.lineTo(...at(t, 0)); g.stroke(); }
-  for (let j = 0; j < 24; j++) {
-    const o = wob(26), ph = rnd() * 6, am = 1 + rnd() * 4, end = .75 + rnd() * .25;
-    g.lineWidth = .5 + rnd() * 1.5; g.strokeStyle = `rgba(${cols[rnd() * 4 | 0]},${.42 * k})`; g.beginPath();
-    for (let t = 0; t <= end; t += .04) { const [x, y] = at(t, o); g.lineTo(x + Math.sin(t * 17 + ph) * am, y + Math.cos(t * 13 + ph) * am + wob(1.4)); }
-    g.stroke();
-  }
-  for (let j = 0; j < 12; j++) { const [x, y] = at(.45 + rnd() * .55, 0); bolt(g, cols, x, y, dir * (1.1 + wob(1.4)), 7 + rnd() * 7 | 0, 1.3, .65 * k); }
-}
-
-function drawTrunk(g, cols, mid, from, to) {
-  seed = 42;
-  const line = (step, f) => { g.beginPath(); for (let x = Math.floor(from / step) * step - step; x <= to + step; x += step) g.lineTo(x, f(x)); g.stroke(); };
-  for (const [w, a] of [[84, .05], [52, .09], [30, .2], [15, .4]]) { g.lineWidth = w; g.strokeStyle = `rgba(${cols[0]},${a})`; line(16, x => mid + wave(x)); }
-  for (let j = 0; j < 60; j++) {
-    const o = wob(40), p = rnd() * 6, f = 60 + rnd() * 120, am = 3 + rnd() * 10;
-    g.lineWidth = .6 + rnd() * 1.8; g.strokeStyle = `rgba(${cols[rnd() * 4 | 0]},.32)`;
-    line(10, x => mid + wave(x) + o * (.6 + .4 * Math.sin(x / 210 + p)) + Math.sin(x / f + p) * am);
-  }
-}
+const painter = new Worker(new URL('draw.js', import.meta.url), { type: 'module' }), waiting = new Map();
+let jobs = 0;
+painter.onmessage = ({ data: { id, image } }) => { waiting.get(id)(image); waiting.delete(id); };
+const drawImage = job => new Promise(done => { waiting.set(++jobs, done); painter.postMessage({ ...job, id: jobs }); });
 
 // Einen Abspann kann man aufheben, eine Handlung nicht
 function warning(id) {
@@ -70,9 +30,10 @@ function warning(id) {
 let streams = [];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-function poster(t, lazy) {
+// Mit later lädt das Cover erst, wenn load() kommt. loading=lazy bremst: der Browser prüft dann bei jedem Bild alle Cover
+function poster(t, later) {
   const p = el('div', 'poster');
-  if (POSTERS[t.id]) { const i = el('img'); i.alt = ''; if (lazy) i.loading = 'lazy'; i.draggable = false; i.src = `posters/${POSTERS[t.id]}`; p.append(i); }
+  if (POSTERS[t.id]) { const i = el('img'); i.alt = ''; i.draggable = false; const load = () => { i.src = `posters/${POSTERS[t.id]}`; }; if (later) p.load = load; else load(); p.append(i); }
   else p.textContent = t.type;
   return p;
 }
@@ -86,19 +47,19 @@ function makeStream(titles, name, alone) {
   const H = Math.max(490, Math.min(820, innerHeight - (alone ? scroller.getBoundingClientRect().top + scrollY + 62 : 170))), mid = H / 2, ph = Math.max(96, Math.min(180, H * .23));
   const W = Math.max(scroller.clientWidth, titles.length * GAP + PAD + 130);
   stage.style.cssText = `width:${W}px;height:${H}px;--ph:${ph}px`;
-  const cols = COLORS[alone ? 'mcu' : titles[0].universe];
 
   // Karte = Cover + höchstens zwei Titelzeilen + Infozeile
   const cardH = ph + 66, far = mid - cardH - 6, near = Math.max(62, far - 46);
   let lastLabel;
   const branches = titles.map((t, i) => {
     const up = i % 2 === 0, len = i % 4 < 2 ? far : near, x0 = PAD + i * GAP, x1 = x0 + 96;
-    const b = { t, x0, y0: mid + wave(x0), x1, y1: mid + (up ? -len : len), seed: i * 977 + 5, glow: store.seen[t.id] ? 1 : .5 };
+    const b = { t, universe: t.universe, x0, y0: mid + wave(x0), x1, y1: mid + (up ? -len : len), seed: i * 977 + 5, glow: store.seen[t.id] ? 1 : .5 };
     const c = b.card = el('button', up ? 'card up' : 'card'); c.type = 'button';
     c.style.left = x1 + 'px'; c.style.top = b.y1 + (up ? 6 : -6) + 'px';
     b.info = el('span'); c.toggleAttribute('data-warn', t.id in SPOILERS);
     // Oben steht der Text über dem Cover, damit das Cover am Ast hängt
-    up ? c.append(el('b', '', t.title), b.info, poster(t, true)) : c.append(poster(t, true), el('b', '', t.title), b.info);
+    const p = poster(t, true); b.load = p.load;
+    up ? c.append(el('b', '', t.title), b.info, p) : c.append(p, el('b', '', t.title), b.info);
     c.onclick = () => open(t.id);
     // Tastatur: Karte in Sicht holen, ohne beim Anklicken zu springen
     c.onfocus = () => { if (c.matches(':focus-visible')) scroller.scrollTo({ left: x1 - scroller.clientWidth / 2, behavior: smooth() }); };
@@ -112,42 +73,43 @@ function makeStream(titles, name, alone) {
     return b;
   });
 
-  const tiles = Array.from({ length: Math.ceil(W / TILE) }, () => null);
-  const drawTile = function* (i) {
-    const from = i * TILE, w = Math.min(TILE, W - from), dpr = Math.min(2, devicePixelRatio || 1);
-    let c = tiles[i];
-    if (!c) { c = tiles[i] = el('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `left:${from}px;width:${w}px;height:${H}px`; }
-    c.width = w * dpr; c.height = H * dpr;
-    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, -from * dpr, 0); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    // 110px Rand: so weit ragen die Blitze seitlich höchstens hinaus
-    for (const b of branches) if (b.x1 + 110 > from && b.x0 - 110 < from + w) { drawBranch(g, b); yield; }
-    drawTrunk(g, cols, mid, from, from + w);
-    if (!c.isConnected) stage.prepend(c);
-  };
-  // Kacheln in kleinen Schritten zeichnen, die nächste zuerst: am Stück würde das Scrollen stocken
-  let lo = 0, hi = -1, job, working;
-  const nextTile = () => {
-    const at = (scroller.scrollLeft + scroller.clientWidth / 2) / TILE - .5; let best = -1;
-    for (let i = lo; i <= hi; i++) if (!tiles[i] && (best < 0 || Math.abs(i - at) < Math.abs(best - at))) best = i;
-    return best;
-  };
-  const work = () => {
-    // Fehlt ein Stück, das man gerade sieht, darf es schneller gehen
-    const l = scroller.scrollLeft, hole = tiles.some((c, i) => !c?.isConnected && (i + 1) * TILE > l && i * TILE < l + scroller.clientWidth);
-    working = 0; const end = performance.now() + (hole ? 40 : 5);
-    do {
-      if (!job) { const i = nextTile(); if (i < 0) return; job = { i, steps: drawTile(i) }; }
-      if (job.steps.next().done) job = null;
-    } while (performance.now() < end);
-    working = requestAnimationFrame(work);
+  // Immer nur ein Stück in Arbeit, das nächste zur Bildmitte zuerst. Veraltete bleiben stehen, bis das neue da ist
+  const off = new AbortController(), tiles = Array(Math.ceil(W / TILE)).fill(null), stale = new Set();
+  // 110px Rand: so weit ragen die Blitze seitlich höchstens hinaus
+  const touches = (b, i) => b.x1 + 110 > i * TILE && b.x0 - 110 < (i + 1) * TILE;
+  let lo = 0, hi = -1, busy;
+  const work = async () => {
+    if (busy) return;
+    const at = (scroller.scrollLeft + scroller.clientWidth / 2) / TILE - .5; let i = -1;
+    for (let k = lo; k <= hi; k++) if ((!tiles[k] || stale.has(k)) && (i < 0 || Math.abs(k - at) < Math.abs(i - at))) i = k;
+    if (i < 0) return;
+    busy = true; stale.delete(i);
+    const from = i * TILE, w = Math.min(TILE, W - from);
+    const image = await drawImage({
+      universe: alone ? 'mcu' : titles[0].universe, mid, from, w, H, dpr: Math.min(2, devicePixelRatio || 1),
+      branches: branches.filter(b => touches(b, i)).map(({ universe, x0, y0, x1, y1, seed, glow }) => ({ universe, x0, y0, x1, y1, seed, glow })),
+    });
+    busy = false;
+    if (off.signal.aborted) return image.close();
+    if (i < lo - 1 || i > hi + 1) image.close();
+    else {
+      const old = tiles[i], c = tiles[i] = el('canvas'); c.setAttribute('aria-hidden', 'true');
+      c.style.cssText = `left:${from}px;width:${w}px;height:${H}px`; c.width = image.width; c.height = image.height;
+      c.getContext('bitmaprenderer').transferFromImageBitmap(image);
+      old ? old.after(c) : stage.prepend(c);
+      if (!calm.matches) c.animate({ opacity: [0, 1] }, old ? 500 : 150);
+      if (old) { if (calm.matches) old.remove(); else old.animate({ opacity: [1, 0] }, { delay: 500, duration: 300 }).onfinish = () => old.remove(); }
+    }
+    work();
   };
   let current, follow;
   const paint = () => {
     const l = scroller.scrollLeft, r = l + scroller.clientWidth, box = root.getBoundingClientRect(), near = box.bottom > -300 && box.top < innerHeight + 300;
     lo = Math.max(0, Math.floor((l - 1000) / TILE)); hi = near ? Math.min(tiles.length - 1, Math.floor((r + 1000) / TILE)) : -1;
+    if (near) branches.forEach(b => { if (b.load && b.x1 > l - 1200 && b.x1 < r + 1200) { b.load(); b.load = null; } });
     // Erst eine Kachel später wegwerfen als holen, sonst wird am Rand ständig neu gezeichnet
-    tiles.forEach((c, i) => { if (c && (i < lo - 1 || i > hi + 1)) { if (job?.i === i) job = null; c.width = 0; c.remove(); tiles[i] = null; } });
-    if (!working) working = requestAnimationFrame(work);
+    tiles.forEach((c, i) => { if (c && (i < lo - 1 || i > hi + 1)) { c.width = 0; c.remove(); tiles[i] = null; } });
+    work();
     const b = branches.findLast(b => b.jump && b.x0 <= l + 60) || branches.find(b => b.jump);
     if (b && b.jump !== current) {
       current?.removeAttribute('aria-current'); current = b.jump; current.setAttribute('aria-current', 'true');
@@ -163,7 +125,6 @@ function makeStream(titles, name, alone) {
   scroller.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, l: scroller.scrollLeft, moved: false }; });
   const move = e => { if (!drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 5) { drag.moved = true; scroller.classList.add('drag'); } if (drag.moved) scroller.scrollLeft = drag.l - d; };
   const end = () => { if (drag?.moved) { const stop = e => { e.stopPropagation(); e.preventDefault(); }; scroller.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => scroller.removeEventListener('click', stop, true)); } drag = null; scroller.classList.remove('drag'); };
-  const off = new AbortController();
   addEventListener('pointermove', move, { signal: off.signal }); addEventListener('pointerup', end, { signal: off.signal }); addEventListener('pointercancel', end, { signal: off.signal });
   let aim = null, pos, last;
   const glide = () => {
@@ -193,18 +154,14 @@ function makeStream(titles, name, alone) {
   };
   branches.forEach(label);
 
-  const redraw = b => tiles.forEach((c, i) => { if (c && b.x1 + 110 > i * TILE && b.x0 - 110 < (i + 1) * TILE) { if (job?.i === i) job = null; for (const _ of drawTile(i)); } });
   return {
     root, paint, queue, titles,
-    destroy: () => { off.abort(); clearTimeout(follow); cancelAnimationFrame(working); },
+    destroy: () => { off.abort(); clearTimeout(follow); },
     update(id) {
       const b = branches.find(b => b.t.id === id); if (!b) return;
       label(b);
-      const to = store.seen[id] ? 1 : .5, start = b.glow, t0 = performance.now();
-      if (to === start) return;
-      if (calm.matches) { b.glow = to; redraw(b); return; }
-      const step = now => { const p = Math.min(1, (now - t0) / 500); b.glow = start + (to - start) * p; redraw(b); if (p < 1) requestAnimationFrame(step); };
-      requestAnimationFrame(step);
+      const glow = store.seen[id] ? 1 : .5; if (glow === b.glow) return;
+      b.glow = glow; tiles.forEach((c, i) => { if (c && touches(b, i)) stale.add(i); }); work();
     },
     mark(id) { branches.forEach(b => b.card.toggleAttribute('data-next', b.t.id === id)); },
     show(id, focus) {
@@ -233,14 +190,15 @@ for (const [k, v] of Object.entries(store.filters)) {
 
 // Figuren-Liste: die Marke folgt Maus und Tastatur und kehrt sonst zur Auswahl zurück
 const who = form.elements.who, pick = $('pick'), panel = $('panel'), find = $('find'), mark = $('mark');
-const face = c => { const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.src = `posters/${POSTERS[coverId(c)]}`; return i; };
+const face = c => { const i = el('img'); i.alt = ''; i.src = `posters/${POSTERS[coverId(c)]}`; return i; };
 const people = ['', ...Object.keys(counts).filter(c => counts[c] > 1).sort((a, b) => a.localeCompare(b, 'de'))].map(c => {
   const b = el('button'); b.type = 'button'; b.value = c;
-  if (c) b.append(face(c));
   b.append(el('span', '', c || 'Alle Figuren'), el('small', '', c ? counts[c] : TITLES.length));
   b.onclick = () => { who.value = c; panel.hidePopover(); pick.focus(); render(); };
   $('whoList').append(b); return b;
 });
+// Cover erst beim ersten Öffnen holen, von oben nach unten
+panel.addEventListener('beforetoggle', () => people.forEach(b => { if (b.value) { const i = face(b.value); i.fetchPriority = 'low'; b.prepend(i); } }), { once: true });
 const chosen = () => people.find(b => b.value === who.value), shown = () => people.filter(b => !b.hidden);
 function markAt(b) {
   mark.hidden = !b; people.forEach(p => p.classList.toggle('at', p === b));
